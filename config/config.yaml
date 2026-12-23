@@ -15,3 +15,4 @@ prepare_base_model:
 training:
   root_dir: artifacts/training
   trained_model_path: artifacts/training/model.h5
+  phase2_model_path: artifacts/training/phase2_model.h5
