@@ -146,18 +146,31 @@ class ConfigurationManager:
 
     # ---------------- EVALUATION CONFIG ----------------
 
+    
     def get_evaluation_config(
         self,
         model_path: Path,
         phase: str,
+        dataset_name: str,
         output_dir: Path
     ) -> EvaluationConfig:
-
+    
         training_config = self.get_training_config()
-
-        evaluation_config = EvaluationConfig(
+    
+        if dataset_name == "validation":
+            evaluation_data = training_config.validation_data
+    
+        elif dataset_name == "test":
+            evaluation_data = training_config.test_data
+    
+        else:
+            raise ValueError(
+                f"Unsupported evaluation dataset: {dataset_name}"
+            )
+    
+        eval_config = EvaluationConfig(
             path_of_model=Path(model_path),
-            validation_data=Path(training_config.validation_data),
+            evaluation_data=Path(evaluation_data),
             all_params=self.params,
             mlflow_uri=os.getenv(
                 "MLFLOW_TRACKING_URI",
@@ -166,10 +179,12 @@ class ConfigurationManager:
             params_image_size=self.params.IMAGE_SIZE,
             params_batch_size=self.params.BATCH_SIZE,
             phase=phase,
+            dataset_name=dataset_name,
             output_dir=Path(output_dir),
             learning_rate=float(self.params.LEARNING_RATE)
         )
+    
+        create_directories([eval_config.output_dir])
+    
+        return eval_config
 
-        create_directories([evaluation_config.output_dir])
-
-        return evaluation_config

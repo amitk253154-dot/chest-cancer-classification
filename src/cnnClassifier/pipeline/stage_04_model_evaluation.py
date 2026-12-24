@@ -6,6 +6,14 @@ from cnnClassifier.components.model_evaluation import Evaluation
 from cnnClassifier import logger
 
 
+
+from pathlib import Path
+
+from cnnClassifier.config.configuration import ConfigurationManager
+from cnnClassifier.components.model_evaluation import Evaluation
+from cnnClassifier import logger
+
+
 STAGE_NAME = "Model Evaluation"
 
 
@@ -16,84 +24,119 @@ class ModelEvaluationPipeline:
 
     def main(self):
 
-        # Load configuration
         config = ConfigurationManager()
 
-        # Get training configuration
         training_config = config.get_training_config()
 
-        # =====================================
-        # PHASE 1 EVALUATION
-        # =====================================
+        # ==========================================
+        # PHASE 1 - VALIDATION EVALUATION
+        # ==========================================
 
-        logger.info("========== PHASE 1 EVALUATION STARTED ==========")
+        print("\n========== PHASE 1 VALIDATION ==========")
 
         evaluation_config_phase1 = config.get_evaluation_config(
             model_path=training_config.trained_model_path,
             phase="Phase1",
-            output_dir=Path("artifacts/evaluation/phase1")
+            dataset_name="validation",
+            output_dir=Path(
+                "artifacts/evaluation/phase1"
+            )
         )
 
         evaluation_phase1 = Evaluation(
             config=evaluation_config_phase1
         )
 
-        evaluation_phase1.initiate_evaluation()
+        phase1_scores = (
+            evaluation_phase1.initiate_evaluation()
+        )
 
-        logger.info("========== PHASE 1 EVALUATION COMPLETED ==========")
+        # ==========================================
+        # PHASE 2 - VALIDATION EVALUATION
+        # ==========================================
 
-        # =====================================
-        # PHASE 2 EVALUATION
-        # =====================================
-
-        logger.info("========== PHASE 2 EVALUATION STARTED ==========")
+        print("\n========== PHASE 2 VALIDATION ==========")
 
         evaluation_config_phase2 = config.get_evaluation_config(
             model_path=training_config.phase2_model_path,
             phase="Phase2",
-            output_dir=Path("artifacts/evaluation/phase2")
+            dataset_name="validation",
+            output_dir=Path(
+                "artifacts/evaluation/phase2"
+            )
         )
 
         evaluation_phase2 = Evaluation(
             config=evaluation_config_phase2
         )
 
-        evaluation_phase2.initiate_evaluation()
+        phase2_scores = (
+            evaluation_phase2.initiate_evaluation()
+        )
 
-        logger.info("========== PHASE 2 EVALUATION COMPLETED ==========")
+        # ==========================================
+        # PHASE 2 - FINAL TEST EVALUATION
+        # ==========================================
 
-        # =====================================
-        # COMPARE BOTH MODELS
-        # =====================================
+        print("\n========== PHASE 2 FINAL TEST ==========")
 
-        print("\n========== PHASE 1 VS PHASE 2 ==========")
+        evaluation_config_test = config.get_evaluation_config(
+            model_path=training_config.phase2_model_path,
+            phase="Phase2",
+            dataset_name="test",
+            output_dir=Path(
+                "artifacts/evaluation/final_test"
+            )
+        )
 
-        print("\nPhase 1 Results:")
-        for metric, value in evaluation_phase1.scores.items():
+        evaluation_test = Evaluation(
+            config=evaluation_config_test
+        )
+
+        test_scores = (
+            evaluation_test.initiate_evaluation()
+        )
+
+        # ==========================================
+        # COMPARISON
+        # ==========================================
+
+        print("\n========== VALIDATION COMPARISON ==========")
+
+        print("\nPhase 1:")
+
+        for metric, value in phase1_scores.items():
             print(f"{metric}: {value:.4f}")
 
-        print("\nPhase 2 Results:")
-        for metric, value in evaluation_phase2.scores.items():
+        print("\nPhase 2:")
+
+        for metric, value in phase2_scores.items():
             print(f"{metric}: {value:.4f}")
 
-        print("\nModel evaluation completed successfully!")
+        print("\n========== FINAL TEST RESULTS ==========")
+
+        for metric, value in test_scores.items():
+            print(f"{metric}: {value:.4f}")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
 
     try:
 
-        logger.info("*******************")
-        logger.info(f">>>>>> stage {STAGE_NAME} started <<<<<<")
+        logger.info(
+            f">>>>>> stage {STAGE_NAME} started <<<<<<"
+        )
 
         obj = ModelEvaluationPipeline()
+
         obj.main()
 
         logger.info(
-            f">>>>>> stage {STAGE_NAME} completed <<<<<<\n\nx==========x"
+            f">>>>>> stage {STAGE_NAME} completed <<<<<<"
         )
 
     except Exception as e:
 
         logger.exception(e)
+
         raise e

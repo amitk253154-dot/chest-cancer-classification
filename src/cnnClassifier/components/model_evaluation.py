@@ -7,6 +7,14 @@ import tensorflow as tf
 import mlflow
 import matplotlib.pyplot as plt
 
+
+import json
+import mlflow
+import tensorflow as tf
+import numpy as np
+import matplotlib.pyplot as plt
+
+from pathlib import Path
 from sklearn.metrics import (
     accuracy_score,
     precision_score,
@@ -25,31 +33,32 @@ class Evaluation:
     def __init__(self, config: EvaluationConfig):
         self.config = config
 
-    # ==========================================
-    # VALIDATION DATA GENERATOR
-    # ==========================================
+    # --------------------------------------------------
+    # 1. Load evaluation dataset
+    # --------------------------------------------------
 
-    def get_validation_generator(self):
+    def get_evaluation_generator(self):
 
         datagenerator = tf.keras.preprocessing.image.ImageDataGenerator(
             preprocessing_function=tf.keras.applications.vgg16.preprocess_input
         )
 
-        self.valid_generator = datagenerator.flow_from_directory(
-            directory=self.config.validation_data,
-            target_size=self.config.params_image_size[:-1],
+        self.evaluation_generator = datagenerator.flow_from_directory(
+            directory=str(self.config.evaluation_data),
+            target_size=tuple(self.config.params_image_size[:2]),
             batch_size=self.config.params_batch_size,
             class_mode="categorical",
-            shuffle=False,
-            interpolation="bilinear"
+            shuffle=False
         )
 
-        print("\nValidation classes:")
-        print(self.valid_generator.class_indices)
+        print(
+            f"{self.config.dataset_name} classes:",
+            self.evaluation_generator.class_indices
+        )
 
-    # ==========================================
-    # LOAD MODEL
-    # ==========================================
+    # --------------------------------------------------
+    # 2. Load model
+    # --------------------------------------------------
 
     def load_model(self):
 
@@ -66,190 +75,139 @@ class Evaluation:
             metrics=["accuracy"]
         )
 
-        print("\nModel loaded successfully!")
-        self.model.summary()
-
-    # ==========================================
-    # EVALUATE MODEL
-    # ==========================================
+    # --------------------------------------------------
+    # 3. Evaluate model
+    # --------------------------------------------------
 
     def evaluate_model(self):
 
-        # Evaluate loss and accuracy
-        evaluation_results = self.model.evaluate(
-            self.valid_generator,
+        loss, keras_accuracy = self.model.evaluate(
+            self.evaluation_generator,
             verbose=1
         )
-
-        loss = float(evaluation_results[0])
-        keras_accuracy = float(evaluation_results[1])
-
-        # Predict validation images
-        self.valid_generator.reset()
 
         predictions = self.model.predict(
-            self.valid_generator,
+            self.evaluation_generator,
             verbose=1
         )
 
-        predicted_classes = np.argmax(predictions, axis=1)
-        actual_classes = self.valid_generator.classes
+        y_pred = np.argmax(predictions, axis=1)
+        y_true = self.evaluation_generator.classes
 
-        # Class names in the correct index order
-        class_names = [
-            name for name, index in sorted(
-                self.valid_generator.class_indices.items(),
-                key=lambda item: item[1]
-            )
-        ]
-
-        # Calculate classification metrics
-        accuracy = accuracy_score(
-            actual_classes,
-            predicted_classes
+        self.class_names = list(
+            self.evaluation_generator.class_indices.keys()
         )
 
-        precision = precision_score(
-            actual_classes,
-            predicted_classes,
-            average="weighted",
-            zero_division=0
-        )
-
-        recall = recall_score(
-            actual_classes,
-            predicted_classes,
-            average="weighted",
-            zero_division=0
-        )
-
-        weighted_f1 = f1_score(
-            actual_classes,
-            predicted_classes,
-            average="weighted",
-            zero_division=0
-        )
-
-        macro_f1 = f1_score(
-            actual_classes,
-            predicted_classes,
-            average="macro",
-            zero_division=0
-        )
-
-        # Store all metrics
         self.scores = {
-            "loss": loss,
-            "keras_accuracy": keras_accuracy,
-            "accuracy": float(accuracy),
-            "weighted_precision": float(precision),
-            "weighted_recall": float(recall),
-            "weighted_f1": float(weighted_f1),
-            "macro_f1": float(macro_f1)
+            "loss": float(loss),
+            "keras_accuracy": float(keras_accuracy),
+            "accuracy": float(
+                accuracy_score(y_true, y_pred)
+            ),
+            "weighted_precision": float(
+                precision_score(
+                    y_true, y_pred,
+                    average="weighted",
+                    zero_division=0
+                )
+            ),
+            "weighted_recall": float(
+                recall_score(
+                    y_true, y_pred,
+                    average="weighted",
+                    zero_division=0
+                )
+            ),
+            "weighted_f1": float(
+                f1_score(
+                    y_true, y_pred,
+                    average="weighted",
+                    zero_division=0
+                )
+            ),
+            "macro_f1": float(
+                f1_score(
+                    y_true, y_pred,
+                    average="macro",
+                    zero_division=0
+                )
+            )
         }
 
-        # Classification report
-        self.classification_report_dict = classification_report(
-            actual_classes,
-            predicted_classes,
-            labels=list(range(len(class_names))),
-            target_names=class_names,
+        self.report = classification_report(
+            y_true,
+            y_pred,
+            labels=list(range(len(self.class_names))),
+            target_names=self.class_names,
             output_dict=True,
             zero_division=0
         )
 
-        self.classification_report_text = classification_report(
-            actual_classes,
-            predicted_classes,
-            labels=list(range(len(class_names))),
-            target_names=class_names,
+        self.report_text = classification_report(
+            y_true,
+            y_pred,
+            labels=list(range(len(self.class_names))),
+            target_names=self.class_names,
             zero_division=0
         )
 
-        # Confusion matrix
-        self.confusion_matrix = confusion_matrix(
-            actual_classes,
-            predicted_classes,
-            labels=list(range(len(class_names)))
+        self.cm = confusion_matrix(
+            y_true,
+            y_pred,
+            labels=list(range(len(self.class_names)))
         )
 
-        print("\n========== EVALUATION RESULTS ==========")
+        print("\nClassification Report:")
+        print(self.report_text)
 
-        for metric, value in self.scores.items():
-            print(f"{metric}: {value:.4f}")
-
-        print("\n========== CLASSIFICATION REPORT ==========")
-        print(self.classification_report_text)
-
-        print("\n========== CONFUSION MATRIX ==========")
-        print(self.confusion_matrix)
-
-    # ==========================================
-    # SAVE EVALUATION RESULTS
-    # ==========================================
+    # --------------------------------------------------
+    # 4. Save evaluation results
+    # --------------------------------------------------
 
     def save_results(self):
 
-        self.config.output_dir.mkdir(
-            parents=True,
-            exist_ok=True
-        )
+        output_dir = Path(self.config.output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
 
-        # Save scores
-        scores_path = self.config.output_dir / "scores.json"
-
-        with open(scores_path, "w") as file:
+        with open(output_dir / "scores.json", "w") as file:
             json.dump(self.scores, file, indent=4)
 
-        # Save classification report
-        report_path = (
-            self.config.output_dir / "classification_report.json"
-        )
+        with open(
+            output_dir / "classification_report.json", "w"
+        ) as file:
+            json.dump(self.report, file, indent=4)
 
-        with open(report_path, "w") as file:
-            json.dump(
-                self.classification_report_dict,
-                file,
-                indent=4
-            )
-
-        # Save confusion matrix
-        confusion_path = (
-            self.config.output_dir / "confusion_matrix.png"
-        )
-
-        display = ConfusionMatrixDisplay(
-            confusion_matrix=self.confusion_matrix,
-            display_labels=[
-                name.replace("_", " ") for name in
-                [
-                    name for name, index in sorted(
-                        self.valid_generator.class_indices.items(),
-                        key=lambda item: item[1]
-                    )
-                ]
-            ]
+        disp = ConfusionMatrixDisplay(
+            confusion_matrix=self.cm,
+            display_labels=self.class_names
         )
 
         fig, ax = plt.subplots(figsize=(12, 10))
 
-        display.plot(
-            ax=ax,
-            xticks_rotation=45,
+        disp.plot(
             cmap="Blues",
-            values_format="d"
+            xticks_rotation=45,
+            ax=ax
         )
 
-        plt.title(f"{self.config.phase} Confusion Matrix")
+        plt.title(
+            f"{self.config.phase} - "
+            f"{self.config.dataset_name} Confusion Matrix"
+        )
+
         plt.tight_layout()
-        plt.savefig(confusion_path, dpi=300)
+
+        plt.savefig(
+            output_dir / "confusion_matrix.png",
+            dpi=300,
+            bbox_inches="tight"
+        )
+
         plt.close(fig)
 
-        print("\nEvaluation results saved successfully!")
-
-    # ==========================================
-    # MLFLOW TRACKING
-    # ==========================================
+    # --------------------------------------------------
+    # 5. Log results into MLflow
+    # --------------------------------------------------
 
     def log_into_mlflow(self):
 
@@ -260,41 +218,52 @@ class Evaluation:
         )
 
         with mlflow.start_run(
-            run_name=f"VGG16-{self.config.phase}-Evaluation"
+            run_name=(
+                f"{self.config.phase}-"
+                f"{self.config.dataset_name}-Evaluation"
+            )
         ):
 
-            # Log parameters
-            mlflow.log_params({
-                "model": "VGG16",
-                "phase": self.config.phase,
-                "image_size": str(self.config.params_image_size),
-                "batch_size": self.config.params_batch_size,
-                "learning_rate": self.config.learning_rate
-            })
+            mlflow.log_param(
+                "model_phase", self.config.phase
+            )
 
-            # Log metrics
+            mlflow.log_param(
+                "dataset", self.config.dataset_name
+            )
+
+            mlflow.log_param(
+                "model_path", str(self.config.path_of_model)
+            )
+
+            mlflow.log_param(
+                "image_size",
+                str(self.config.params_image_size)
+            )
+
+            mlflow.log_param(
+                "batch_size",
+                self.config.params_batch_size
+            )
+
             mlflow.log_metrics(self.scores)
 
-            # Log evaluation artifacts
             mlflow.log_artifacts(
                 str(self.config.output_dir)
             )
 
-            # Log the evaluated model file
-            mlflow.log_artifact(
-                str(self.config.path_of_model),
-                artifact_path="model"
-            )
-
-            print("\nResults logged successfully to MLflow!")
-
-    # ==========================================
-    # COMPLETE EVALUATION PIPELINE
-    # ==========================================
+    # --------------------------------------------------
+    # 6. Complete evaluation pipeline
+    # --------------------------------------------------
 
     def initiate_evaluation(self):
 
-        self.get_validation_generator()
+        print(
+            f"\nStarting {self.config.phase} "
+            f"evaluation on {self.config.dataset_name} dataset"
+        )
+
+        self.get_evaluation_generator()
 
         self.load_model()
 
@@ -304,4 +273,11 @@ class Evaluation:
 
         self.log_into_mlflow()
 
-        print("\nModel evaluation completed successfully!")
+        print("\nEvaluation completed successfully!")
+
+        print("\nFinal Scores:")
+
+        for metric, value in self.scores.items():
+            print(f"{metric}: {value:.4f}")
+
+        return self.scores

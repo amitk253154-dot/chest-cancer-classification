@@ -48,11 +48,12 @@ class TrainingConfig:
 @dataclass(frozen=True)
 class EvaluationConfig:
     path_of_model: Path
-    validation_data: Path
+    evaluation_data: Path
     all_params: Any
     mlflow_uri: str
     params_image_size: list
     params_batch_size: int
     phase: str
+    dataset_name: str
     output_dir: Path
     learning_rate: float
