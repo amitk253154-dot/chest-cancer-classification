@@ -1,0 +1,420 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chest Cancer Classification</title>
+
+    <link rel="stylesheet"
+        href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css">
+
+    <style>
+        body {
+            background-color: #eff2f9;
+        }
+
+        .iupload h3 {
+            color: #1b2d6b;
+            font-size: 30px;
+            font-weight: 700;
+        }
+
+        .img-part {
+            height: 300px;
+            width: 300px;
+            margin: 0 auto;
+        }
+
+        .image-part {
+            height: 300px;
+            width: 300px;
+            border: 1px solid #1b2d6b;
+            background: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .image-part img {
+            max-width: 100%;
+            max-height: 100%;
+            display: none;
+            padding: 5px;
+        }
+
+        .preview-placeholder {
+            color: #777;
+            text-align: center;
+            padding: 15px;
+        }
+
+        .btn-part {
+            width: 325px;
+            max-width: 100%;
+        }
+
+        .res-part {
+            border: 1px solid #dedede;
+            height: 310px;
+            width: 100%;
+            padding: 5px;
+            margin: 0 auto;
+            overflow: auto;
+        }
+
+        .res-part2 {
+            border: 1px solid #dedede;
+            height: 310px;
+            width: 100%;
+            padding: 5px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .res-part2 img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .right-part {
+            border: 1px solid #dedede;
+            padding: 10px;
+        }
+
+        .jsonRes {
+            margin-left: 10px;
+            overflow-wrap: anywhere;
+        }
+
+        button.btn,
+        .form-control {
+            border: 1px solid #363e75;
+            outline: none !important;
+            border-radius: 0;
+            box-shadow: none !important;
+        }
+
+        #send {
+            cursor: pointer;
+        }
+
+        #loading {
+            display: none;
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 999999;
+            background: rgba(255, 255, 255, 0.7);
+        }
+
+        .loader {
+            border: 8px solid #f3f3f3;
+            border-top: 8px solid #363e75;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            margin: -30px 0 0 -30px;
+            animation: spin 1.5s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media(max-width: 767px) {
+            .right-part {
+                margin-top: 35px;
+            }
+
+            .img-part {
+                margin-bottom: 30px;
+            }
+
+            .btn-part {
+                width: 300px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="main container">
+
+    <section class="iupload">
+
+        <h3 class="text-center py-4">
+            Chest Cancer Classification
+        </h3>
+
+        <div class="row">
+
+            <!-- LEFT SIDE: IMAGE UPLOAD -->
+            <div class="img-part col-md-6">
+
+                <div class="image-part">
+
+                    <p class="preview-placeholder" id="placeholder">
+                        Upload a chest CT image to preview
+                    </p>
+
+                    <img src="" id="photo" alt="Uploaded image">
+
+                </div>
+
+                <div class="btn-part">
+
+                    <form id="upload-data">
+
+                        <div class="input-group mt-3 row">
+
+                            <button
+                                type="button"
+                                class="btn btn-primary col-5 ml-3 mr-4"
+                                id="uload">
+                                Upload
+                            </button>
+
+                            <button
+                                id="send"
+                                type="button"
+                                class="btn btn-success col-5"
+                                disabled>
+                                Predict
+                            </button>
+
+                        </div>
+
+                        <input
+                            name="upload"
+                            type="file"
+                            id="fileinput"
+                            accept="image/jpeg,image/png"
+                            style="display:none;">
+
+                    </form>
+
+                </div>
+
+            </div>
+
+
+            <!-- RIGHT SIDE: PREDICTION RESULTS -->
+            <div class="col-md-6 col-xs-12 right-part">
+
+                <h5 class="mb-3 text-center">
+                    Prediction Results
+                </h5>
+
+                <div class="row">
+
+                    <!-- IMAGE RESULT -->
+                    <div class="res-part2 col-md-5 col-12">
+                        <span class="text-muted text-center">
+                            Uploaded image
+                        </span>
+                    </div>
+
+                    <!-- JSON RESULT -->
+                    <div class="res-part col-md-7 col-12">
+                        <div class="jsonRes">
+                            <p class="text-muted text-center mt-3">
+                                Prediction will appear here.
+                            </p>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <p class="text-center text-muted mt-5">
+        Experimental ML project — not intended for medical diagnosis.
+    </p>
+
+</div>
+
+
+<!-- LOADING ANIMATION -->
+<div id="loading">
+    <div class="loader"></div>
+</div>
+
+
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.4.1/jquery.min.js"></script>
+
+<script>
+
+    let base_data = "";
+    let selectedFile = null;
+
+
+    // ----------------------------------------
+    // OPEN FILE UPLOAD
+    // ----------------------------------------
+
+    $("#uload").click(function () {
+        $("#fileinput").click();
+    });
+
+
+    // ----------------------------------------
+    // IMAGE SELECTION AND PREVIEW
+    // ----------------------------------------
+
+    $("#fileinput").change(function () {
+
+        const file = this.files[0];
+
+        $(".jsonRes").html("");
+        $(".res-part2").html("");
+        $("#send").prop("disabled", true);
+
+        if (!file) {
+            return;
+        }
+
+        const allowedTypes = ["image/jpeg", "image/png"];
+
+        if (!allowedTypes.includes(file.type)) {
+            alert("Please upload a JPG, JPEG or PNG image.");
+            this.value = "";
+            selectedFile = null;
+            return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+            alert("Image size must be less than 10 MB.");
+            this.value = "";
+            selectedFile = null;
+            return;
+        }
+
+        selectedFile = file;
+
+        const reader = new FileReader();
+
+        reader.onload = function (event) {
+
+            const imageUrl = event.target.result;
+
+            $("#photo").attr("src", imageUrl).show();
+            $("#placeholder").hide();
+
+            // Keep the Base64 data for the prediction API.
+            base_data = imageUrl.split(",")[1];
+
+            // Show selected image in the result panel.
+            $(".res-part2").html(
+                $("<img>").attr("src", imageUrl)
+            );
+
+            $("#send").prop("disabled", false);
+        };
+
+        reader.onerror = function () {
+            alert("Unable to read the selected image.");
+        };
+
+        reader.readAsDataURL(file);
+
+    });
+
+
+    // ----------------------------------------
+    // SEND PREDICTION REQUEST
+    // ----------------------------------------
+
+    $("#send").click(function () {
+
+        if (!selectedFile || !base_data) {
+            alert("Please upload an image first.");
+            return;
+        }
+
+        $("#loading").show();
+        $("#send").prop("disabled", true);
+
+        $(".jsonRes").html("");
+        
+        $.ajax({
+
+            url: "/predict",
+
+            type: "POST",
+
+            contentType: "application/json",
+
+            data: JSON.stringify({
+                image: base_data
+            }),
+
+            success: function (res) {
+
+                if (!res.success) {
+                    $(".jsonRes").text(res.error || "Prediction failed.");
+                    return;
+                }
+
+                const result = {
+                    "Prediction": res.prediction,
+                    "Status": "Completed"
+                };
+
+                // Display prediction as formatted JSON.
+                $(".jsonRes").html("");
+
+                const output = $("<pre>").text(
+                    JSON.stringify(result, null, 4)
+                );
+
+                $(".jsonRes").append(output);
+
+            },
+
+            error: function (xhr) {
+
+                let message = "Something went wrong.";
+
+                if (xhr.responseJSON && xhr.responseJSON.error) {
+                    message = xhr.responseJSON.error;
+                }
+
+                $(".jsonRes").text("Error: " + message);
+
+            },
+
+            complete: function () {
+
+                $("#loading").hide();
+                $("#send").prop("disabled", false);
+
+            }
+
+        });
+
+    });
+
+</script>
+
+</body>
+</html>
