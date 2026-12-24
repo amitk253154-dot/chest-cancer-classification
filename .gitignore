@@ -218,8 +218,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# DVC dataset tracking
 artifacts/*
+
 .env
 mlruns/
-
 
