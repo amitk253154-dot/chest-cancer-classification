@@ -1,0 +1,78 @@
+
+
+stages:
+
+  data_ingestion:
+    cmd: python -m cnnClassifier.pipeline.stage_01_data_ingestion
+    deps:
+      - src/cnnClassifier/pipeline/stage_01_data_ingestion.py
+      - config/config.yaml
+
+  prepare_base_model:
+    cmd: python -m cnnClassifier.pipeline.stage_02_prepare_base_model
+    deps:
+      - src/cnnClassifier/pipeline/stage_02_prepare_base_model.py
+      - config/config.yaml
+      - params.yaml
+    params:
+      - IMAGE_SIZE
+      - INCLUDE_TOP
+      - CLASSES
+      - WEIGHTS
+      - LEARNING_RATE
+    outs:
+      - artifacts/prepare_base_model
+
+  training:
+    cmd: python -m cnnClassifier.pipeline.stage_03_model_trainer
+    deps:
+      - src/cnnClassifier/pipeline/stage_03_model_trainer.py
+      - artifacts/data_ingestion/Data
+      - artifacts/prepare_base_model
+      - config/config.yaml
+      - params.yaml
+    params:
+      - EPOCHS
+      - BATCH_SIZE
+      - AUGMENTATION
+    outs:
+      - artifacts/training/model.h5
+
+  fine_tuning:
+    cmd: python -m cnnClassifier.pipeline.stage_05_model_finetuning
+    deps:
+      - src/cnnClassifier/pipeline/stage_05_model_finetuning.py
+      - artifacts/data_ingestion/Data
+      - artifacts/training/model.h5
+      - config/config.yaml
+      - params.yaml
+    params:
+      - BATCH_SIZE
+      - LEARNING_RATE
+    outs:
+      - artifacts/training/phase2_model.h5
+
+  evaluation:
+    cmd: python -m cnnClassifier.pipeline.stage_04_model_evaluation
+    deps:
+      - src/cnnClassifier/pipeline/stage_04_model_evaluation.py
+      - src/cnnClassifier/components/model_evaluation.py
+      - artifacts/data_ingestion/Data
+      - artifacts/training/model.h5
+      - artifacts/training/phase2_model.h5
+      - config/config.yaml
+      - params.yaml
+    metrics:
+      - artifacts/evaluation/phase1/scores.json:
+          cache: false
+      - artifacts/evaluation/phase2/scores.json:
+          cache: false
+      - artifacts/evaluation/final_test/scores.json:
+          cache: false
+    outs:
+      - artifacts/evaluation/phase1/classification_report.json
+      - artifacts/evaluation/phase1/confusion_matrix.png
+      - artifacts/evaluation/phase2/classification_report.json
+      - artifacts/evaluation/phase2/confusion_matrix.png
+      - artifacts/evaluation/final_test/classification_report.json
+      - artifacts/evaluation/final_test/confusion_matrix.png

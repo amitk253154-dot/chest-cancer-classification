@@ -1,0 +1,181 @@
+schema: '2.0'
+stages:
+  data_ingestion:
+    cmd: python -m cnnClassifier.pipeline.stage_01_data_ingestion
+    deps:
+    - path: config/config.yaml
+      hash: md5
+      md5: b4c166b073ced831258b3a40b96fc472
+      size: 637
+    - path: src/cnnClassifier/pipeline/stage_01_data_ingestion.py
+      hash: md5
+      md5: f653d33e2977d3c63246287771741819
+      size: 906
+  prepare_base_model:
+    cmd: python -m cnnClassifier.pipeline.stage_02_prepare_base_model
+    deps:
+    - path: config/config.yaml
+      hash: md5
+      md5: b4c166b073ced831258b3a40b96fc472
+      size: 637
+    - path: params.yaml
+      hash: md5
+      md5: 7d727374e08e1e32d4819f563e198189
+      size: 169
+    - path: src/cnnClassifier/pipeline/stage_02_prepare_base_model.py
+      hash: md5
+      md5: 3f41e803ec587c6a0908792b396af1ff
+      size: 997
+    params:
+      params.yaml:
+        CLASSES: 4
+        IMAGE_SIZE:
+        - 224
+        - 224
+        - 3
+        INCLUDE_TOP: false
+        LEARNING_RATE: 0.0001
+        WEIGHTS: imagenet
+    outs:
+    - path: artifacts/prepare_base_model
+      hash: md5
+      md5: 9c2271d3992ae5e3ed5957df08c57cc8.dir
+      size: 118392368
+      nfiles: 2
+  training:
+    cmd: python -m cnnClassifier.pipeline.stage_03_model_trainer
+    deps:
+    - path: artifacts/data_ingestion/Data
+      hash: md5
+      md5: 3ddc2c0e262e947578d73eeec3119af6.dir
+      size: 124956798
+      nfiles: 1000
+    - path: artifacts/prepare_base_model
+      hash: md5
+      md5: 9c2271d3992ae5e3ed5957df08c57cc8.dir
+      size: 118392368
+      nfiles: 2
+    - path: config/config.yaml
+      hash: md5
+      md5: b4c166b073ced831258b3a40b96fc472
+      size: 637
+    - path: params.yaml
+      hash: md5
+      md5: 7d727374e08e1e32d4819f563e198189
+      size: 169
+    - path: src/cnnClassifier/pipeline/stage_03_model_trainer.py
+      hash: md5
+      md5: d8f7a01d606af5f4a0d5f4e1eb86b88c
+      size: 916
+    params:
+      params.yaml:
+        AUGMENTATION: true
+        BATCH_SIZE: 16
+        EPOCHS: 20
+    outs:
+    - path: artifacts/training/model.h5
+      hash: md5
+      md5: 8bd6649810227dfc5fa733cd77ed43c1
+      size: 60538128
+  fine_tuning:
+    cmd: python -m cnnClassifier.pipeline.stage_05_model_finetuning
+    deps:
+    - path: artifacts/data_ingestion/Data
+      hash: md5
+      md5: 3ddc2c0e262e947578d73eeec3119af6.dir
+      size: 124956798
+      nfiles: 1000
+    - path: artifacts/training/model.h5
+      hash: md5
+      md5: 8bd6649810227dfc5fa733cd77ed43c1
+      size: 60538128
+    - path: config/config.yaml
+      hash: md5
+      md5: b4c166b073ced831258b3a40b96fc472
+      size: 637
+    - path: params.yaml
+      hash: md5
+      md5: 7d727374e08e1e32d4819f563e198189
+      size: 169
+    - path: src/cnnClassifier/pipeline/stage_05_model_finetuning.py
+      hash: md5
+      md5: 78dce52956b5d6cb4d1d09e10c49825b
+      size: 1073
+    params:
+      params.yaml:
+        BATCH_SIZE: 16
+        LEARNING_RATE: 0.0001
+    outs:
+    - path: artifacts/training/phase2_model.h5
+      hash: md5
+      md5: 0813a02a4a4435cb011675a3289e94a9
+      size: 117184984
+  evaluation:
+    cmd: python -m cnnClassifier.pipeline.stage_04_model_evaluation
+    deps:
+    - path: artifacts/data_ingestion/Data
+      hash: md5
+      md5: 3ddc2c0e262e947578d73eeec3119af6.dir
+      size: 124956798
+      nfiles: 1000
+    - path: artifacts/training/model.h5
+      hash: md5
+      md5: 8bd6649810227dfc5fa733cd77ed43c1
+      size: 60538128
+    - path: artifacts/training/phase2_model.h5
+      hash: md5
+      md5: 0813a02a4a4435cb011675a3289e94a9
+      size: 117184984
+    - path: config/config.yaml
+      hash: md5
+      md5: b4c166b073ced831258b3a40b96fc472
+      size: 637
+    - path: params.yaml
+      hash: md5
+      md5: 7d727374e08e1e32d4819f563e198189
+      size: 169
+    - path: src/cnnClassifier/components/model_evaluation.py
+      hash: md5
+      md5: ebb83b81669e608001d5980f657bf041
+      size: 7591
+    - path: src/cnnClassifier/pipeline/stage_04_model_evaluation.py
+      hash: md5
+      md5: f41f08944e6135db0b15e424c6cf9535
+      size: 3746
+    outs:
+    - path: artifacts/evaluation/final_test/classification_report.json
+      hash: md5
+      md5: a4b0a7137b3821f674f0922c89103105
+      size: 1105
+    - path: artifacts/evaluation/final_test/confusion_matrix.png
+      hash: md5
+      md5: e4b50b738bfc5b66048e5fcd1b958cec
+      size: 172549
+    - path: artifacts/evaluation/final_test/scores.json
+      hash: md5
+      md5: c195641e8bad57ee1a2f121437c24222
+      size: 282
+    - path: artifacts/evaluation/phase1/classification_report.json
+      hash: md5
+      md5: 4605ba02db4e46b21044783605797bb5
+      size: 1154
+    - path: artifacts/evaluation/phase1/confusion_matrix.png
+      hash: md5
+      md5: a2d3b8ae56c2b9393a12bce15253f20d
+      size: 232054
+    - path: artifacts/evaluation/phase1/scores.json
+      hash: md5
+      md5: 597e01dc62cc2f298c14101163988bfe
+      size: 284
+    - path: artifacts/evaluation/phase2/classification_report.json
+      hash: md5
+      md5: fde455849b2074eb8e68621882b348ea
+      size: 1108
+    - path: artifacts/evaluation/phase2/confusion_matrix.png
+      hash: md5
+      md5: 0d628b80fbad3517f41186b05c3a74c8
+      size: 232818
+    - path: artifacts/evaluation/phase2/scores.json
+      hash: md5
+      md5: 30f3c575e9974496558c16fc8497605d
+      size: 282
